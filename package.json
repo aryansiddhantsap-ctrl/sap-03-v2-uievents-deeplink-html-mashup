@@ -1,0 +1,18 @@
+{
+  "name": "v2-uievents-deeplink-html-mashup",
+  "version": "1.0.0",
+  "main": "proxy.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node proxy.js",
+    "rcf" : "rm -rf gen mta_archives && mbt build && cf deploy mta_archives/v2-uievents-deeplink-html-mashup_0.0.1.mtar"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@sap-cloud-sdk/http-client": "^4.7.0",
+    "express": "^5.2.1"
+  }
+}

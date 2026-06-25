@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer 360 Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      padding: 28px 32px;
+      width: 100%;
+    }
+
+    h2 { font-size: 16px; font-weight: 600; color: #111; margin-bottom: 20px; }
+
+    /* ── Section ── */
+    .section { margin-bottom: 16px; }
+    .section.hidden { display: none; }
+
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; cursor: pointer; user-select: none;
+    }
+
+    .section-title {
+      font-size: 11px; color: #888;
+      text-transform: uppercase; letter-spacing: 0.08em; font-weight: 500;
+    }
+
+    .toggle-btn {
+      display: flex; align-items: center; gap: 4px;
+      font-size: 11px; color: #aaa;
+      background: none; border: 1px solid #e8e8e8; border-radius: 4px;
+      padding: 2px 8px; cursor: pointer; font-family: inherit;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .toggle-btn:hover { color: #555; border-color: #ccc; }
+    .toggle-btn .arrow { display: inline-block; transition: transform 0.2s ease; font-style: normal; }
+    .section.collapsed .toggle-btn .arrow { transform: rotate(-90deg); }
+
+    .section-body {
+      overflow: hidden;
+      transition: max-height 0.3s ease, opacity 0.2s ease;
+      max-height: 3000px; opacity: 1;
+    }
+    .section.collapsed .section-body { max-height: 0; opacity: 0; }
+
+    /* ── Info cards ── */
+    .row { display: flex; flex-wrap: wrap; gap: 12px; }
+
+    .card {
+      background: #f9f9f9; border: 1px solid #e8e8e8;
+      border-radius: 8px; padding: 12px 18px; flex: 1 1 180px;
+    }
+
+    .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+    .value { font-size: 15px; font-weight: 500; color: #111; word-break: break-all; }
+    .value.empty { color: #bbb; font-weight: 400; font-style: italic; }
+
+    /* ── Inputs card ── */
+    .inputs-card { background: #f9f9f9; border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px 18px; }
+    .inputs-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .input-group { display: flex; flex-direction: column; flex: 1 1 160px; gap: 4px; }
+    .input-group label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.08em; }
+    .input-group input {
+      padding: 8px 10px; border: 1px solid #e8e8e8; border-radius: 6px;
+      font-size: 13px; color: #111; background: #fff; outline: none;
+      transition: border-color 0.15s; font-family: inherit;
+    }
+    .input-group input:focus { border-color: #a5b4fc; }
+
+    /* ── Header buttons ── */
+    .hdr-btn {
+      display: inline-block; padding: 2px 8px; margin-left: 5px;
+      border: 1px solid transparent; border-radius: 4px;
+      font-size: 11px; font-weight: 500; cursor: pointer;
+      font-family: inherit; vertical-align: middle;
+      transition: opacity 0.15s;
+    }
+    .hdr-btn:hover { opacity: 0.75; }
+    .hdr-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-list      { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+    .btn-create    { background: #dcfce7; color: #15803d; border-color: #bbf7d0; }
+    .btn-edit      { background: #fef9c3; color: #a16207; border-color: #fde68a; }
+    .btn-detail    { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+    .btn-quickview { background: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+
+    .btn-sep {
+      display: inline-block; width: 1px; height: 16px;
+      background: #ddd; margin: 0 6px; vertical-align: middle;
+    }
+    .btn-nav {
+      background: #f1f5f9; color: #475569; border-color: #e2e8f0;
+      font-size: 13px; padding: 1px 6px; min-width: 26px; text-align: center;
+      position: relative;
+    }
+    .btn-nav:hover { background: #e2e8f0; color: #1e293b; }
+    .btn-nav.loading { opacity: 0.5; pointer-events: none; }
+
+    /* ── Table Card ── */
+    .table-card { background: #f9f9f9; border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px 18px; }
+
+    .table-status { font-size: 12px; color: #888; margin-bottom: 10px; min-height: 18px; }
+    .table-status.error   { color: #dc2626; }
+    .table-status.success { color: #15803d; }
+    .table-status.loading { color: #1d4ed8; }
+
+    .table-wrap { overflow-x: auto; border-radius: 6px; border: 1px solid #e8e8e8; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    thead tr { background: #f1f5f9; }
+    th {
+      text-align: left; padding: 10px 14px;
+      font-size: 11px; font-weight: 600; color: #555;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      border-bottom: 1px solid #e8e8e8; white-space: nowrap;
+    }
+    td { padding: 10px 14px; color: #111; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f0f7ff; }
+    tbody tr.selected { background: #dbeafe; }
+    tbody tr { cursor: pointer; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500; }
+    .badge-open    { background: #dcfce7; color: #15803d; }
+    .badge-closed  { background: #f1f5f9; color: #64748b; }
+    .badge-pending { background: #ffedd5; color: #c2410c; }
+    .badge-default { background: #ede9fe; color: #6d28d9; }
+
+    .no-data { text-align: center; padding: 32px; color: #aaa; font-size: 13px; font-style: italic; cursor: default; }
+
+    .premise-link {
+      color: #1d4ed8; text-decoration: none; font-weight: 500;
+      border-bottom: 1px dashed #93c5fd; padding-bottom: 1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .premise-link:hover { color: #1e40af; border-color: #1d4ed8; }
+
+    .refresh-btn {
+      background: none; border: 1px solid #e8e8e8; border-radius: 4px;
+      padding: 1px 6px; margin-left: 8px; cursor: pointer;
+      font-size: 13px; color: #888; line-height: 1;
+      transition: color 0.15s, border-color 0.15s, transform 0.3s;
+      vertical-align: middle;
+    }
+    .refresh-btn:hover { color: #1d4ed8; border-color: #bfdbfe; }
+    .refresh-btn.spinning { animation: spin 0.7s linear infinite; }
+
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid #e8e8e8; border-top-color: #1d4ed8;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Experian info card ── */
+    .exp-card { display: flex; flex-wrap: wrap; gap: 16px; padding: 8px 0; }
+    .exp-item { flex: 1 1 200px; }
+    .exp-item .label { margin-bottom: 2px; }
+    .exp-item .value { font-size: 14px; }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: auto; }
+
+    .modal {
+      background: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.18);
+      width: 560px; max-width: 95vw; max-height: 85vh; overflow-y: auto;
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 24px; border-bottom: 1px solid #e8e8e8;
+    }
+    .modal-header h3 { font-size: 15px; font-weight: 600; color: #111; }
+    .modal-close {
+      background: none; border: none; font-size: 20px; color: #888;
+      cursor: pointer; line-height: 1; padding: 0 4px;
+    }
+    .modal-close:hover { color: #111; }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer {
+      display: flex; justify-content: flex-end; gap: 8px;
+      padding: 14px 24px; border-top: 1px solid #e8e8e8;
+    }
+
+    .modal .field { margin-bottom: 14px; }
+    .modal .field label {
+      display: block; font-size: 11px; color: #888;
+      text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px;
+    }
+    .modal .field input, .modal .field textarea, .modal .field select {
+      width: 100%; padding: 8px 10px; border: 1px solid #e8e8e8; border-radius: 6px;
+      font-size: 13px; color: #111; background: #fff; outline: none;
+      font-family: inherit; transition: border-color 0.15s;
+    }
+    .modal .field input:focus, .modal .field textarea:focus { border-color: #a5b4fc; }
+    .modal .field input:read-only { background: #f5f5f5; color: #888; }
+
+    .btn-primary {
+      padding: 7px 18px; border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      background: #1d4ed8; color: #fff; transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+
+    .btn-secondary {
+      padding: 7px 18px; border: 1px solid #e8e8e8; border-radius: 6px;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      background: #fff; color: #555; transition: background 0.15s;
+    }
+    .btn-secondary:hover { background: #f5f5f5; }
+
+    .modal-status { font-size: 12px; margin-bottom: 10px; min-height: 16px; }
+    .modal-status.error { color: #dc2626; }
+    .modal-status.success { color: #15803d; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Customer 360 Dashboard</h2>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- BPEM Case List                                                -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="section hidden" id="section-cases">
+      <div class="section-header" onclick="toggleSection('section-cases')">
+        <span class="section-title">
+          BPEM Case List
+          <button class="refresh-btn" onclick="event.stopPropagation(); fetchCases();" title="Refresh">&#8635;</button>
+          <button class="hdr-btn btn-create" onclick="event.stopPropagation(); openModal('cases','create');">Create</button>
+          <button class="hdr-btn btn-edit" id="btn-edit-cases" disabled onclick="event.stopPropagation(); openModal('cases','edit');">Edit</button>
+          <span class="btn-sep"></span>
+          <button class="hdr-btn btn-nav" onclick="event.stopPropagation(); navTo('case','list');" title="View Cases List">&#128203;</button>
+          <button class="hdr-btn btn-nav" onclick="event.stopPropagation(); navTo('case','quickcreate');" title="Create Case">&#10010;</button>
+          <button class="hdr-btn btn-nav" onclick="event.stopPropagation(); navTo('contractaccount','list');" title="View Contract Account">&#128179;</button>
+          <button class="hdr-btn btn-nav" onclick="event.stopPropagation(); navTo('premise','list');" title="View Premise List">&#127968;</button>
+          <button class="hdr-btn btn-nav" id="btn-premise-qv" onclick="event.stopPropagation(); navPremiseQuickView(this);" title="View Premise Details">&#128270;</button>
+        </span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Hide</span></button>
+      </div>
+      <div class="section-body">
+        <div class="table-card">
+          <div class="table-status" id="cases-status"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Case ID</th>
+                <th>Case Type</th>
+                <th>Customer</th>
+                <th>Main Object Type</th>
+                <th>Main Object</th>
+                <th>Case Category</th>
+                <th>Premise</th>
+                <th>Status</th>
+              </tr></thead>
+              <tbody id="cases-tbody"><tr><td colspan="8" class="no-data">Waiting…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- Service Notifications                                         -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="section hidden" id="section-notif">
+      <div class="section-header" onclick="toggleSection('section-notif')">
+        <span class="section-title">
+          Service Notifications
+          <button class="refresh-btn" onclick="event.stopPropagation(); fetchNotifications();" title="Refresh">&#8635;</button>
+          <button class="hdr-btn btn-create" onclick="event.stopPropagation(); openModal('notif','create');">Create</button>
+          <button class="hdr-btn btn-edit" id="btn-edit-notif" disabled onclick="event.stopPropagation(); openModal('notif','edit');">Edit</button>
+        </span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Hide</span></button>
+      </div>
+      <div class="section-body">
+        <div class="table-card">
+          <div class="table-status" id="notif-status"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Notification</th>
+                <th>Text</th>
+                <th>Processing Phase</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+              </tr></thead>
+              <tbody id="notif-tbody"><tr><td colspan="5" class="no-data">Waiting…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- Service Orders                                                -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="section hidden" id="section-so">
+      <div class="section-header" onclick="toggleSection('section-so')">
+        <span class="section-title">
+          Service Orders
+          <button class="refresh-btn" onclick="event.stopPropagation(); fetchServiceOrders();" title="Refresh">&#8635;</button>
+          <button class="hdr-btn btn-create" onclick="event.stopPropagation(); openModal('so','create');">Create</button>
+          <button class="hdr-btn btn-edit" id="btn-edit-so" disabled onclick="event.stopPropagation(); openModal('so','edit');">Edit</button>
+        </span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Hide</span></button>
+      </div>
+      <div class="section-body">
+        <div class="table-card">
+          <div class="table-status" id="so-status"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Service Order</th>
+                <th>Type</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+              </tr></thead>
+              <tbody id="so-tbody"><tr><td colspan="4" class="no-data">Waiting…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- Experian (Business Partner)                                   -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="section hidden" id="section-experian">
+      <div class="section-header" onclick="toggleSection('section-experian')">
+        <span class="section-title">
+          Experian Credit Score
+          <button class="refresh-btn" onclick="event.stopPropagation(); fetchExperian();" title="Refresh">&#8635;</button>
+          <button class="hdr-btn btn-edit" id="btn-edit-experian" onclick="event.stopPropagation(); openModal('experian','edit');">Edit</button>
+        </span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Hide</span></button>
+      </div>
+      <div class="section-body">
+        <div class="table-card">
+          <div class="table-status" id="experian-status"></div>
+          <div id="experian-content"><div class="no-data">Waiting…</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- URL Parameters (collapsed)                                    -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="section collapsed" id="section-url">
+      <div class="section-header" onclick="toggleSection('section-url')">
+        <span class="section-title">URL Parameters</span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Show</span></button>
+      </div>
+      <div class="section-body"><div class="row" id="row-params"></div></div>
+    </div>
+
+    <!-- Operation Parameters (collapsed) -->
+    <div class="section collapsed" id="section-ops">
+      <div class="section-header" onclick="toggleSection('section-ops')">
+        <span class="section-title">Operation Parameters</span>
+        <button class="toggle-btn"><i class="arrow">▾</i> <span class="toggle-label">Show</span></button>
+      </div>
+      <div class="section-body">
+        <div class="inputs-card"><div class="inputs-row">
+          <div class="input-group"><label for="input_opname">Operation Name</label><input id="input_opname" type="text" placeholder="e.g. navigation" /></div>
+          <div class="input-group"><label for="input_viewname">View Name</label><input id="input_viewname" type="text" placeholder="e.g. list" /></div>
+          <div class="input-group"><label for="input_routekey">Route Key</label><input id="input_routekey" type="text" placeholder="e.g. /home" /></div>
+          <div class="input-group"><label for="input_objkey">Object Key</label><input id="input_objkey" type="text" placeholder="e.g. obj-123" /></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <!-- Modal overlay (reused for all create/edit)                        -->
+  <!-- ═══════════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this) closeModal();">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">—</h3>
+        <button class="modal-close" onclick="closeModal();">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-status" id="modal-status"></div>
+        <div id="modal-fields"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal();">Cancel</button>
+        <button class="btn-primary" id="modal-save" onclick="saveModal();">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ══════════════════════════════════════════════════════════════════
+       GLOBALS
+       ══════════════════════════════════════════════════════════════════ */
+    const params = new URLSearchParams(window.location.search);
+
+    const P = {
+      custid:        params.get('custid')        || '',
+      caid:          params.get('caid')           || '',
+      premiseid:     params.get('premiseid')      || '',
+      xNotif:        (params.get('x_notif')        || '').toLowerCase() === 'yes',
+      xBpem:         (params.get('x_bpem')         || '').toLowerCase() === 'yes',
+      xServiceOrder: (params.get('x_serviceorder') || '').toLowerCase() === 'yes',
+      xExperian:     (params.get('x_experian')     || '').toLowerCase() === 'yes',
+      extcustid:     params.get('extcustid')      || '',
+      cust_uuid:     params.get('cust_uuid')      || '',
+      cust_name:     params.get('cust_name')      || '',
+      routing_key:   params.get('routing_key')    || ''
+    };
+
+    /* Selected row data per section */
+    const selected = { cases: null, notif: null, so: null, experian: null };
+    /* Raw results cache for edit prefill */
+    const cache = { cases: [], notif: [], so: [], experian: [] };
+    /* Current modal context */
+    let modalCtx = { section: '', mode: '' };
+
+    /* ══════════════════════════════════════════════════════════════════
+       URL PARAM CARDS
+       ══════════════════════════════════════════════════════════════════ */
+    const urlFields = [
+      { key: 'custid', label: 'Customer ID' }, { key: 'caid', label: 'Contract Account' },
+      { key: 'premiseid', label: 'Premise ID' }, { key: 'extcustid', label: 'External Customer ID' },
+      { key: 'cust_uuid', label: 'Customer UUID' }, { key: 'cust_name', label: 'Customer Name' },
+      { key: 'routing_key', label: 'Routing Key' },
+    ];
+    const rowParams = document.getElementById('row-params');
+    urlFields.forEach(function(f) {
+      var v = P[f.key];
+      var c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = '<div class="label">' + f.label + '</div><div class="value ' + (v ? '' : 'empty') + '">' + (v ? esc(v) : 'Not provided') + '</div>';
+      rowParams.appendChild(c);
+    });
+    if (P.routing_key) document.getElementById('input_routekey').value = P.routing_key;
+
+    /* ══════════════════════════════════════════════════════════════════
+       HELPERS
+       ══════════════════════════════════════════════════════════════════ */
+    function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function toggleSection(id) {
+      var sec = document.getElementById(id);
+      var c = sec.classList.toggle('collapsed');
+      sec.querySelector('.toggle-label').textContent = c ? 'Show' : 'Hide';
+    }
+
+    function setStatus(id, type, msg) {
+      var el = document.getElementById(id);
+      el.className = 'table-status ' + type;
+      el.innerHTML = type === 'loading' ? '<span class="spinner"></span>' + msg : msg;
+    }
+
+    function statusBadge(status) {
+      if (!status) return '<span class="badge badge-default">—</span>';
+      var s = status.toLowerCase(), cls = 'badge-default';
+      if (s.includes('open')) cls = 'badge-open';
+      else if (s.includes('complet') || s.includes('clos')) cls = 'badge-closed';
+      else if (s.includes('pend') || s.includes('new') || s.includes('progress')) cls = 'badge-pending';
+      return '<span class="badge ' + cls + '">' + esc(status) + '</span>';
+    }
+
+    function spinRefresh(sec, on) {
+      var b = document.querySelector('#' + sec + ' .refresh-btn');
+      if (b) b.classList.toggle('spinning', on);
+    }
+
+    /** Parse OData date format /Date(1745643600000+0000)/ */
+    function parseODataDate(v) {
+      if (!v) return '—';
+      var m = /\/Date\((\d+)([+-]\d+)?\)\//.exec(v);
+      if (!m) return v;
+      var d = new Date(parseInt(m[1], 10));
+      return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+           + ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function clearSelection(section) {
+      selected[section] = null;
+      var btn = document.getElementById('btn-edit-' + section);
+      if (btn) btn.disabled = true;
+      document.querySelectorAll('#' + sectionDomId(section) + ' tbody tr.selected')
+        .forEach(function(tr) { tr.classList.remove('selected'); });
+    }
+
+    function sectionDomId(s) {
+      return { cases: 'section-cases', notif: 'section-notif', so: 'section-so', experian: 'section-experian' }[s];
+    }
+
+    /** Attach row click for selection */
+    function bindRowSelection(tbodyId, section, keyField) {
+      document.getElementById(tbodyId).addEventListener('click', function(e) {
+        var tr = e.target.closest('tr');
+        if (!tr || tr.querySelector('.no-data')) return;
+        /* Deselect previous */
+        this.querySelectorAll('tr.selected').forEach(function(r) { r.classList.remove('selected'); });
+        tr.classList.add('selected');
+        var idx = Array.from(this.children).indexOf(tr);
+        selected[section] = cache[section][idx] || null;
+        var btn = document.getElementById('btn-edit-' + section);
+        if (btn) btn.disabled = !selected[section];
+      });
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       FETCH — BPEM CASES
+       ══════════════════════════════════════════════════════════════════ */
+    async function fetchCases() {
+      var tid = 'cases-tbody', sid = 'cases-status', sec = 'section-cases', cols = 8;
+      clearSelection('cases');
+      if (!P.custid) { setStatus(sid,'error','No custid in URL.'); return; }
+      setStatus(sid,'loading','Fetching from S/4…');
+      document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data"><span class="spinner"></span> Loading…</td></tr>';
+      spinRefresh(sec, true);
+      try {
+        var resp = await fetch('/api/cases?custid=' + encodeURIComponent(P.custid));
+        if (!resp.ok) throw new Error((await resp.json().catch(function(){return {};})).error || 'HTTP '+resp.status);
+        var results = (await resp.json()).results || [];
+        cache.cases = results;
+        if (!results.length) {
+          document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">No records found.</td></tr>';
+          setStatus(sid,'success','0 records.');
+        } else {
+          document.getElementById(tid).innerHTML = results.map(function(r) {
+            return '<tr>' +
+              '<td>' + esc(r.BPEMCase) + '</td>' +
+              '<td>' + esc(r.BPEMCaseTypeName) + '</td>' +
+              '<td>' + esc(r.CustomerName || r.BusinessPartnerNumber) + '</td>' +
+              '<td>' + esc(r.BPEMCaseMainObjectTypeText) + '</td>' +
+              '<td>' + esc(r.BPEMCaseMainObject) + '</td>' +
+              '<td>' + esc(r.BPEMCaseCategoryName) + '</td>' +
+              '<td>' + (r.Premise ? '<a href="#" class="premise-link" onclick="event.stopPropagation(); event.preventDefault(); openPremiseDetail(\'' + esc(r.Premise) + '\', this);">' + esc(r.Premise) + '</a>' : '—') + '</td>' +
+              '<td>' + statusBadge(r.BPEMCaseStatusName) + '</td>' +
+            '</tr>';
+          }).join('');
+          setStatus(sid,'success', results.length + ' record(s).');
+        }
+      } catch(e) {
+        document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">Failed. See console.</td></tr>';
+        setStatus(sid,'error','Error: '+e.message); console.error(e);
+      }
+      spinRefresh(sec, false);
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       FETCH — NOTIFICATIONS
+       ══════════════════════════════════════════════════════════════════ */
+    async function fetchNotifications() {
+      var tid = 'notif-tbody', sid = 'notif-status', sec = 'section-notif', cols = 5;
+      clearSelection('notif');
+      if (!P.custid) { setStatus(sid,'error','No custid in URL.'); return; }
+      setStatus(sid,'loading','Fetching from S/4…');
+      document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data"><span class="spinner"></span> Loading…</td></tr>';
+      spinRefresh(sec, true);
+      try {
+        var resp = await fetch('/api/notifications?custid=' + encodeURIComponent(P.custid));
+        if (!resp.ok) throw new Error((await resp.json().catch(function(){return {};})).error || 'HTTP '+resp.status);
+        var results = (await resp.json()).results || [];
+        cache.notif = results;
+        if (!results.length) {
+          document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">No records found.</td></tr>';
+          setStatus(sid,'success','0 records.');
+        } else {
+          document.getElementById(tid).innerHTML = results.map(function(r) {
+            return '<tr>' +
+              '<td>' + esc(r.MaintenanceNotification) + '</td>' +
+              '<td>' + esc(r.NotificationText) + '</td>' +
+              '<td>' + statusBadge(r.NotifProcessingPhaseDesc) + '</td>' +
+              '<td>' + parseODataDate(r.MaintNotifRqdStartDateTime) + '</td>' +
+              '<td>' + parseODataDate(r.MaintNotifRqdEndDateTime) + '</td>' +
+            '</tr>';
+          }).join('');
+          setStatus(sid,'success', results.length + ' record(s).');
+        }
+      } catch(e) {
+        document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">Failed. See console.</td></tr>';
+        setStatus(sid,'error','Error: '+e.message); console.error(e);
+      }
+      spinRefresh(sec, false);
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       FETCH — SERVICE ORDERS
+       ══════════════════════════════════════════════════════════════════ */
+    async function fetchServiceOrders() {
+      var tid = 'so-tbody', sid = 'so-status', sec = 'section-so', cols = 4;
+      clearSelection('so');
+      if (!P.custid) { setStatus(sid,'error','No custid in URL.'); return; }
+      setStatus(sid,'loading','Fetching from S/4…');
+      document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data"><span class="spinner"></span> Loading…</td></tr>';
+      spinRefresh(sec, true);
+      try {
+        var resp = await fetch('/api/serviceorders?custid=' + encodeURIComponent(P.custid));
+        if (!resp.ok) throw new Error((await resp.json().catch(function(){return {};})).error || 'HTTP '+resp.status);
+        var results = (await resp.json()).results || [];
+        cache.so = results;
+        if (!results.length) {
+          document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">No records found.</td></tr>';
+          setStatus(sid,'success','0 records.');
+        } else {
+          document.getElementById(tid).innerHTML = results.map(function(r) {
+            return '<tr>' +
+              '<td>' + esc(r.ServiceOrder) + '</td>' +
+              '<td>' + esc(r.ServiceOrderType) + '</td>' +
+              '<td>' + parseODataDate(r.RequestedServiceStartDateTime) + '</td>' +
+              '<td>' + parseODataDate(r.RequestedServiceEndDateTime) + '</td>' +
+            '</tr>';
+          }).join('');
+          setStatus(sid,'success', results.length + ' record(s).');
+        }
+      } catch(e) {
+        document.getElementById(tid).innerHTML = '<tr><td colspan="'+cols+'" class="no-data">Failed. See console.</td></tr>';
+        setStatus(sid,'error','Error: '+e.message); console.error(e);
+      }
+      spinRefresh(sec, false);
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       FETCH — EXPERIAN (BP + Address)
+       ══════════════════════════════════════════════════════════════════ */
+    async function fetchExperian() {
+      var sid = 'experian-status', el = document.getElementById('experian-content');
+      if (!P.custid) { setStatus(sid,'error','No custid in URL.'); return; }
+      setStatus(sid,'loading','Fetching from S/4…');
+      el.innerHTML = '<div class="no-data"><span class="spinner"></span> Loading…</div>';
+      spinRefresh('section-experian', true);
+      try {
+        var resp = await fetch('/api/experian?custid=' + encodeURIComponent(P.custid));
+        if (!resp.ok) throw new Error((await resp.json().catch(function(){return {};})).error || 'HTTP '+resp.status);
+        var results = (await resp.json()).results || [];
+        var rec = results[0];
+        cache.experian = results;
+        if (!rec) {
+          el.innerHTML = '<div class="no-data">No record found.</div>';
+          setStatus(sid,'success','No data.'); return;
+        }
+        selected.experian = rec;
+
+        /* Address from to_BusinessPartnerAddress */
+        var addr = '—';
+        var addrs = rec.to_BusinessPartnerAddress;
+        if (addrs) {
+          var a = addrs.results ? addrs.results[0] : (Array.isArray(addrs) ? addrs[0] : null);
+          if (a) addr = [a.HouseNumber, a.StreetName, a.CityName, a.Region, a.Country].filter(Boolean).join(', ');
+        }
+
+        el.innerHTML =
+          '<div class="exp-card">' +
+            '<div class="exp-item"><div class="label">Customer Name</div><div class="value">' + esc(rec.BusinessPartnerFullName || '—') + '</div></div>' +
+            '<div class="exp-item"><div class="label">Business Partner</div><div class="value">' + esc(rec.BusinessPartner || '—') + '</div></div>' +
+            '<div class="exp-item"><div class="label">Credit Score</div><div class="value">' + esc(rec.IndependentAddressID || '—') + '</div></div>' +
+            '<div class="exp-item" style="flex:2 1 400px"><div class="label">Address</div><div class="value">' + esc(addr) + '</div></div>' +
+          '</div>';
+        setStatus(sid,'success','Fetch complete.');
+      } catch(e) {
+        el.innerHTML = '<div class="no-data">Failed. See console.</div>';
+        setStatus(sid,'error','Error: '+e.message); console.error(e);
+      }
+      spinRefresh('section-experian', false);
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       MODAL — FIELD DEFINITIONS PER SECTION
+       ══════════════════════════════════════════════════════════════════ */
+    const FIELDS = {
+      cases: [
+        { key: 'BPEMCase',                  label: 'Case ID',             readOnlyOnEdit: true },
+        { key: 'BPEMCaseTypeName',          label: 'Case Type' },
+        { key: 'BusinessPartnerNumber',     label: 'Business Partner' },
+        { key: 'CustomerName',              label: 'Customer Name' },
+        { key: 'BPEMCaseMainObjectTypeText',label: 'Main Object Type' },
+        { key: 'BPEMCaseMainObject',        label: 'Main Object' },
+        { key: 'BPEMCaseCategoryName',      label: 'Case Category' },
+        { key: 'Premise',                   label: 'Premise' },
+        { key: 'BPEMCaseStatusName',        label: 'Status' },
+      ],
+      notif: [
+        { key: 'MaintenanceNotification',     label: 'Notification ID',   readOnlyOnEdit: true },
+        { key: 'NotificationText',            label: 'Notification Text' },
+        { key: 'NotifProcessingPhaseDesc',    label: 'Processing Phase' },
+        { key: 'MaintNotifRqdStartDateTime',  label: 'Start Date',       type: 'datetime-local' },
+        { key: 'MaintNotifRqdEndDateTime',    label: 'End Date',         type: 'datetime-local' },
+      ],
+      so: [
+        { key: 'ServiceOrder',                   label: 'Service Order',  readOnlyOnEdit: true },
+        { key: 'ServiceOrderType',               label: 'Order Type' },
+        { key: 'RequestedServiceStartDateTime',  label: 'Start Date',    type: 'datetime-local' },
+        { key: 'RequestedServiceEndDateTime',    label: 'End Date',      type: 'datetime-local' },
+      ],
+      experian: [
+        { key: 'BusinessPartner',           label: 'Business Partner',    readOnlyOnEdit: true },
+        { key: 'BusinessPartnerFullName',   label: 'Full Name' },
+        { key: 'IndependentAddressID',      label: 'Credit Score (IndependentAddressID)' },
+      ],
+    };
+
+    /* ══════════════════════════════════════════════════════════════════
+       MODAL — OPEN / CLOSE / SAVE
+       ══════════════════════════════════════════════════════════════════ */
+    function openModal(section, mode) {
+      modalCtx = { section: section, mode: mode };
+      var title = mode === 'create' ? 'Create' : 'Edit';
+      var sectionLabel = { cases:'BPEM Case', notif:'Notification', so:'Service Order', experian:'Business Partner' }[section];
+      document.getElementById('modal-title').textContent = title + ' ' + sectionLabel;
+      document.getElementById('modal-status').textContent = '';
+      document.getElementById('modal-status').className = 'modal-status';
+
+      var fields = FIELDS[section] || [];
+      var data = mode === 'edit' ? (selected[section] || {}) : {};
+      var html = '';
+
+      fields.forEach(function(f) {
+        var val = data[f.key] || '';
+        var ro = (mode === 'edit' && f.readOnlyOnEdit);
+
+        /* Convert OData date to datetime-local value */
+        if (f.type === 'datetime-local' && val) {
+          var m = /\/Date\((\d+)/.exec(val);
+          if (m) {
+            var d = new Date(parseInt(m[1],10));
+            val = d.toISOString().slice(0,16);
+          }
+        }
+
+        html += '<div class="field">' +
+          '<label for="mf_' + f.key + '">' + f.label + '</label>' +
+          '<input id="mf_' + f.key + '" type="' + (f.type || 'text') + '" value="' + esc(val) + '"' +
+          (ro ? ' readonly' : '') + ' />' +
+          '</div>';
+      });
+
+      document.getElementById('modal-fields').innerHTML = html;
+      document.getElementById('modal-save').disabled = false;
+      document.getElementById('modal-overlay').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.remove('open');
+    }
+
+    async function saveModal() {
+      var section = modalCtx.section, mode = modalCtx.mode;
+      var fields = FIELDS[section] || [];
+      var body = {};
+
+      fields.forEach(function(f) {
+        if (mode === 'edit' && f.readOnlyOnEdit) return;
+        var val = document.getElementById('mf_' + f.key).value;
+        /* Convert datetime-local back to OData date format */
+        if (f.type === 'datetime-local' && val) {
+          val = '/Date(' + new Date(val).getTime() + ')/';
+        }
+        body[f.key] = val;
+      });
+
+      var saveBtn = document.getElementById('modal-save');
+      var statusEl = document.getElementById('modal-status');
+      saveBtn.disabled = true;
+      statusEl.className = 'modal-status loading';
+      statusEl.innerHTML = '<span class="spinner"></span> Saving…';
+
+      try {
+        var apiMap = { cases: '/api/cases', notif: '/api/notifications', so: '/api/serviceorders', experian: '/api/experian' };
+        var url = apiMap[section];
+        var method = 'POST';
+
+        if (mode === 'edit') {
+          var keyFieldMap = { cases: 'BPEMCase', notif: 'MaintenanceNotification', so: 'ServiceOrder', experian: 'BusinessPartner' };
+          var keyVal = selected[section]?.[keyFieldMap[section]] || '';
+          url += '/' + encodeURIComponent(keyVal);
+          method = 'PATCH';
+        }
+
+        var resp = await fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        if (!resp.ok) {
+          var err = await resp.json().catch(function() { return {}; });
+          throw new Error(err.error || 'HTTP ' + resp.status);
+        }
+
+        statusEl.className = 'modal-status success';
+        statusEl.textContent = mode === 'create' ? 'Created successfully.' : 'Updated successfully.';
+
+        /* Refresh the section data */
+        setTimeout(function() {
+          closeModal();
+          var refreshMap = { cases: fetchCases, notif: fetchNotifications, so: fetchServiceOrders, experian: fetchExperian };
+          refreshMap[section]();
+        }, 800);
+
+      } catch(e) {
+        statusEl.className = 'modal-status error';
+        statusEl.textContent = 'Error: ' + e.message;
+        saveBtn.disabled = false;
+        console.error(e);
+      }
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       NAVIGATION (postMessage)
+       ══════════════════════════════════════════════════════════════════ */
+    function validate_input() { if (!document.getElementById('input_routekey').value) throw new Error('Routing key required.'); }
+    function openList()      { var o='navigation',v='list';       document.getElementById('input_opname').value=o; document.getElementById('input_viewname').value=v; var r=document.getElementById('input_routekey').value; try{validate_input();}catch(e){console.error(e.message);} window.parent.postMessage({operation:o,params:{routingKey:r,viewType:v}},'*'); }
+    function openCreate()    { var o='navigation',v='quickcreate';document.getElementById('input_opname').value=o; document.getElementById('input_viewname').value=v; var r=document.getElementById('input_routekey').value; window.parent.postMessage({operation:o,params:{routingKey:r,viewType:v}},'*'); }
+    function opendetail()    { var o='navigation',v='details';    document.getElementById('input_opname').value=o; document.getElementById('input_viewname').value=v; var r=document.getElementById('input_routekey').value; var k=document.getElementById('input_objkey').value; window.parent.postMessage({operation:o,params:{objectKey:k,routingKey:r,viewType:v}},'*'); }
+    function openquickview()  { var o='navigation',v='quickview'; document.getElementById('input_opname').value=o; document.getElementById('input_viewname').value=v; var k=document.getElementById('input_objkey').value; var r=document.getElementById('input_routekey').value; window.parent.postMessage({operation:o,params:{objectKey:k,routingKey:r,viewType:v}},'*'); }
+
+    /** Generic nav — for buttons that only need routingKey + viewType */
+    function navTo(routingKey, viewType) {
+      document.getElementById('input_opname').value    = 'navigation';
+      document.getElementById('input_viewname').value   = viewType;
+      document.getElementById('input_routekey').value   = routingKey;
+      document.getElementById('input_objkey').value     = '';
+      window.parent.postMessage({ operation: 'navigation', params: { routingKey: routingKey, viewType: viewType } }, '*');
+      console.log('[nav] routingKey=' + routingKey + ' viewType=' + viewType);
+    }
+
+    /** Premise Details — fetch objectKey from V2 API, navigate to details view */
+    async function navPremiseQuickView(btn) {
+      var row = selected.cases;
+      if (!row || !row.Premise) {
+        console.warn('[premise-detail] Select a BPEM row with a Premise value first.');
+        return;
+      }
+
+      btn.classList.add('loading');
+      try {
+        var resp = await fetch('/api/premise?premiseid=' + encodeURIComponent(row.Premise));
+        if (!resp.ok) {
+          var err = await resp.json().catch(function() { return {}; });
+          throw new Error(err.error || 'HTTP ' + resp.status);
+        }
+
+        var data = await resp.json();
+        var rec  = (data.results || [])[0];
+
+        if (!rec) {
+          console.warn('[premise-detail] No record found for premiseId=' + row.Premise);
+          btn.classList.remove('loading');
+          return;
+        }
+
+        var objKey = rec.id;
+        document.getElementById('input_opname').value    = 'navigation';
+        document.getElementById('input_viewname').value   = 'details';
+        document.getElementById('input_routekey').value   = 'premise';
+        document.getElementById('input_objkey').value     = objKey;
+        window.parent.postMessage({ operation: 'navigation', params: { objectKey: objKey, routingKey: 'premise', viewType: 'details' } }, '*');
+        console.log('[premise-detail] navigating → objectKey=' + objKey);
+      } catch (e) {
+        console.error('[premise-detail] error:', e.message);
+      }
+      btn.classList.remove('loading');
+    }
+
+    /** Premise hyperlink — fetch object key from Service Cloud V2 API, then navigate */
+    async function openPremiseDetail(premiseId, linkEl) {
+      if (!premiseId) return;
+
+      /* Visual feedback while loading */
+      var originalText = linkEl.textContent;
+      linkEl.textContent = 'Loading…';
+      linkEl.style.pointerEvents = 'none';
+
+      try {
+        var resp = await fetch('/api/premise?premiseid=' + encodeURIComponent(premiseId));
+        if (!resp.ok) {
+          var err = await resp.json().catch(function() { return {}; });
+          throw new Error(err.error || 'HTTP ' + resp.status);
+        }
+
+        var data = await resp.json();
+        var rec  = (data.results || [])[0];
+
+        if (!rec || !rec.id) {
+          console.warn('[premise] No object key found for premiseId=' + premiseId);
+          linkEl.textContent = originalText;
+          linkEl.style.pointerEvents = '';
+          return;
+        }
+
+        var o = 'navigation', v = 'details';
+        var k = rec.id;
+        var r = 'premise';
+
+        document.getElementById('input_opname').value   = o;
+        document.getElementById('input_viewname').value  = v;
+        document.getElementById('input_objkey').value    = k;
+        document.getElementById('input_routekey').value  = r;
+        window.parent.postMessage({ operation: o, params: { objectKey: k, routingKey: r, viewType: v } }, '*');
+
+        console.log('[premise] navigating → objectKey=' + k);
+      } catch (e) {
+        console.error('[premise] error:', e.message);
+      }
+
+      linkEl.textContent = originalText;
+      linkEl.style.pointerEvents = '';
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+       INIT
+       ══════════════════════════════════════════════════════════════════ */
+    (function init() {
+      /* Bind row selection on each table */
+      bindRowSelection('cases-tbody', 'cases', 'BPEMCase');
+      bindRowSelection('notif-tbody', 'notif', 'MaintenanceNotification');
+      bindRowSelection('so-tbody',    'so',    'ServiceOrder');
+
+      /* Show/hide + auto-fetch */
+      if (P.xBpem)         { document.getElementById('section-cases').classList.remove('hidden');    fetchCases(); }
+      if (P.xNotif)        { document.getElementById('section-notif').classList.remove('hidden');    fetchNotifications(); }
+      if (P.xServiceOrder) { document.getElementById('section-so').classList.remove('hidden');       fetchServiceOrders(); }
+      if (P.xExperian)     { document.getElementById('section-experian').classList.remove('hidden'); fetchExperian(); }
+
+      if (!P.xBpem && !P.xNotif && !P.xServiceOrder && !P.xExperian) {
+        var h = document.createElement('div');
+        h.style.cssText = 'text-align:center;padding:40px 0;color:#aaa;font-size:13px;font-style:italic;';
+        h.textContent = 'No sections enabled. Pass x_bpem=yes, x_notif=yes, x_serviceorder=yes, or x_experian=yes.';
+        document.querySelector('.container').insertBefore(h, document.getElementById('section-url'));
+      }
+    })();
+  </script>
+</body>
+</html>

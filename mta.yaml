@@ -1,0 +1,25 @@
+_schema-version: "3.2"
+ID: v2-uievents-deeplink-html-mashup
+version: 0.0.1
+
+modules:
+  - name: v2-uievents-deeplink-html-mashup
+    type: nodejs
+    path: .
+    parameters:
+      memory: 128M
+      instances: 1
+      buildpack: nodejs_buildpack
+      routes:
+        - route: v2-uievents-deeplink-html-mashup.cfapps.us10-001.hana.ondemand.com
+
+    properties:
+      OPTIMIZE_MEMORY: "true"    
+    requires:
+      - name: generic-cxb400-dest #s4-destination # ← add this
+
+resources:
+  - name: generic-cxb400-dest #s4-destination # ← add this
+    type: org.cloudfoundry.existing-service #org.cloudfoundry.managed-service
+    parameters:
+      service-name: generic-cxb400-dest
